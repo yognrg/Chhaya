@@ -84,12 +84,26 @@ export function PrintPanel({ edit, onLive, onCommit }: Props) {
               />
             )}
             {active.id === "date" && (
-              <Chips
-                label="Date stamp"
-                value={f.date ? "on" : "off"}
-                options={[{ value: "off", label: "Off" }, { value: "on", label: "’26 10 30" }]}
-                onChange={(v) => onCommit(set({ date: v === "on" }))}
-              />
+              <>
+                <Chips
+                  label="Date stamp"
+                  value={f.date ? "on" : "off"}
+                  options={[{ value: "off", label: "Off" }, { value: "on", label: "’26 10 30" }]}
+                  onChange={(v) => onCommit(set({ date: v === "on" }))}
+                />
+                <Chips
+                  label="Date colour"
+                  value={f.dateColor ?? "orange"}
+                  options={[
+                    { value: "orange", label: "Orange", swatch: "#ff9a3c" },
+                    { value: "red", label: "Red", swatch: "#ff4a3a" },
+                    { value: "yellow", label: "Yellow", swatch: "#ffd84a" },
+                    { value: "blue", label: "Blue", swatch: "#6fb4ff" },
+                    { value: "white", label: "White", swatch: "#f6f5f2" },
+                  ]}
+                  onChange={(v) => onCommit(set({ date: true, dateColor: v }))}
+                />
+              </>
             )}
             {active.id === "paper" && (
               <HairlineSlider

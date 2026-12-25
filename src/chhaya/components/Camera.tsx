@@ -17,6 +17,8 @@ import { DEFAULT_ASCII, DEFAULT_EDIT } from "../edit";
 import { cropMatrix } from "../geometry";
 import { coverCrop, Renderer } from "../gl/renderer";
 import { getLook, LOOKS, NO_LOOK } from "../looks";
+import { CAMERAS, cameraEdit, getCamera } from "../cameras";
+import { playShutter, setSoundOn, soundOn, unlockAudio } from "../sounds";
 import { GridTile } from "./GridTile";
 import { Icon } from "./Icon";
 import { UploadButton } from "./UploadButton";
@@ -65,6 +67,9 @@ const MODES: { id: CameraMode; label: string }[] = [
 
 type Props = {
   look: string;
+  /** The camera body in use, if any (it sets the look and more). */
+  body: string | null;
+  onBodyChange: (id: string | null) => void;
   mode: CameraMode;
   onModeChange: (m: CameraMode) => void;
   onLookChange: (id: string) => void;
@@ -87,12 +92,14 @@ function thumb(p: Photo) {
   return c.toDataURL("image/jpeg", 0.7);
 }
 
-export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUpload, onClose, grid, onGridChange }: Props) {
+export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookChange, onCapture, onUpload, onClose, grid, onGridChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const asciiRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lookRef = useRef(look);
   lookRef.current = look;
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
@@ -105,7 +112,9 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
   const [glow, setGlow] = useState<string | null>(null);
   const [glowLevel, setGlowLevel] = useState(70);
   const [customGlow, setCustomGlow] = useState("#FFB38A");
-  const [lookFamily, setLookFamily] = useState("All");
+  const [lookFamily, setLookFamily] = useState("Cameras");
+  const [sound, setSound] = useState(true);
+  useEffect(() => setSound(soundOn()), []);
   const [count, setCount] = useState<number | null>(null);
   const [countFrom, setCountFrom] = useState(3);
   const [busy, setBusy] = useState(false);
@@ -168,7 +177,10 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
         r.setSource(video, video.videoWidth, video.videoHeight);
         const crop = coverCrop(video.videoWidth, video.videoHeight, canvas.width, canvas.height);
         r.render({
-          edit: { ...DEFAULT_EDIT, look: lookRef.current },
+          edit: (() => {
+            const cam = getCamera(bodyRef.current);
+            return cam ? cameraEdit(cam) : { ...DEFAULT_EDIT, look: lookRef.current };
+          })(),
           matrix: cropMatrix(crop, video.dataset.mirror === "1"),
           span: video.videoWidth * crop.w,
           grainSeed: frame++,
@@ -216,6 +228,7 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
       // With a ring light on, the flash holds a little longer to light the face.
       setTimeout(() => setFlash(false), glowColor ? 220 : 80);
       navigator.vibrate?.(10);
+      playShutter(getCamera(bodyRef.current)?.sound ?? "soft");
       return still ? capturePhoto(video, mirror, aspect) : captureFrame(video, mirror, aspect);
     },
     [mirror, aspect, glowColor],
@@ -243,6 +256,8 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
   const onShutter = async () => {
     if (!ready || error) return;
     if (busy) return cancel();
+    // Audio has to start inside the tap, even when the shutter fires after a countdown.
+    unlockAudio();
     const id = ++run.current;
     setBusy(true);
     setPanel(null);
@@ -310,8 +325,9 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
   });
 
   const current = getLook(look);
+  const cam = getCamera(body);
   const glowBg = glowColor ? glowBackground(glowColor, glowLevel / 100) : null;
-  const families = ["All", ...Array.from(new Set(LOOKS.map((l) => l.family)))];
+  const families = ["Cameras", "All", ...Array.from(new Set(LOOKS.map((l) => l.family)))];
   const shownLooks = [NO_LOOK, ...LOOKS.filter((l) => lookFamily === "All" || l.family === lookFamily).map((l) => l.id)];
   const togglePanel = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
 
@@ -326,9 +342,9 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
         <button className="ch-icon-btn" onClick={onClose} aria-label="Close camera">
           <Icon name="close" />
         </button>
-        <div className="ch-look-title" key={look} aria-live="polite">
-          <span className="ch-look-name">{current?.name ?? "Original"}</span>
-          <span className="ch-label">{current?.code ?? "no look"}</span>
+        <div className="ch-look-title" key={cam?.id ?? look} aria-live="polite">
+          <span className="ch-look-name">{cam?.name ?? current?.name ?? "Original"}</span>
+          <span className="ch-label">{cam ? cam.era : (current?.code ?? "no look")}</span>
         </div>
         <div className="ch-top-actions">
         <button
@@ -441,6 +457,29 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
                   </button>
                 ))}
               </div>
+              {lookFamily === "Cameras" ? (
+                <div className="ch-cam-looks" role="listbox" aria-label="Cameras">
+                  <button role="option" aria-selected={!cam} className={`ch-cam-look${!cam ? " is-on" : ""}`} onClick={() => onBodyChange(null)}>
+                    <span className="ch-cam-look-sw" style={{ background: "#3a3936" }} />
+                    <span className="ch-cam-look-code">—</span>
+                    <span className="ch-cam-look-name">No camera</span>
+                  </button>
+                  {CAMERAS.map((c) => (
+                    <button
+                      key={c.id}
+                      role="option"
+                      aria-selected={body === c.id}
+                      title={`${c.name}: ${c.blurb}`}
+                      className={`ch-cam-look${body === c.id ? " is-on" : ""}`}
+                      onClick={() => onBodyChange(c.id)}
+                    >
+                      <span className="ch-cam-look-sw" style={{ background: `linear-gradient(135deg, ${c.swatch[0]} 0 50%, ${c.swatch[1]} 50%)` }} />
+                      <span className="ch-cam-look-code">{c.code}</span>
+                      <span className="ch-cam-look-name">{c.name}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
               <div className="ch-cam-looks" role="listbox" aria-label="Looks">
                 {shownLooks.map((id) => {
                   const l = getLook(id);
@@ -448,8 +487,8 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
                     <button
                       key={id}
                       role="option"
-                      aria-selected={look === id}
-                      className={`ch-cam-look${look === id ? " is-on" : ""}`}
+                      aria-selected={!cam && look === id}
+                      className={`ch-cam-look${!cam && look === id ? " is-on" : ""}`}
                       onClick={() => onLookChange(id)}
                     >
                       <span
@@ -462,6 +501,10 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
                   );
                 })}
               </div>
+              )}
+              {lookFamily === "Cameras" && (
+                <p className="ch-cam-hint">{cam ? `${cam.blurb}.` : "a camera sets the look, lens, grain, frame, date stamp and shutter sound together."}</p>
+              )}
             </>
           )}
 
@@ -515,6 +558,7 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
           )}
 
           {panel === "timer" && (
+            <>
             <div className="ch-timers" role="radiogroup" aria-label="Countdown">
               {TIMERS.map((t) => (
                 <button
@@ -532,6 +576,27 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
                 </button>
               ))}
             </div>
+            <div className="ch-chips ch-cam-chips" role="radiogroup" aria-label="Shutter sound">
+              {[true, false].map((on) => (
+                <button
+                  key={String(on)}
+                  role="radio"
+                  aria-checked={sound === on}
+                  className={`ch-chip${sound === on ? " is-on" : ""}`}
+                  onClick={() => {
+                    setSound(on);
+                    setSoundOn(on);
+                    if (on) {
+                      unlockAudio();
+                      playShutter(cam?.sound ?? "soft");
+                    }
+                  }}
+                >
+                  {on ? "Shutter sound on" : "Silent"}
+                </button>
+              ))}
+            </div>
+            </>
           )}
         </div>
       )}
@@ -541,9 +606,9 @@ export function Camera({ look, mode, onModeChange, onLookChange, onCapture, onUp
           <Icon name="grid" />
           <span>{mode === "strip" ? `${layout.shots} photos` : "Grid"}</span>
         </button>
-        <button className={`ch-cam-tool${panel === "filter" ? " is-open" : ""}${look !== NO_LOOK ? " is-on" : ""}`} onClick={() => togglePanel("filter")} aria-expanded={panel === "filter"}>
+        <button className={`ch-cam-tool${panel === "filter" ? " is-open" : ""}${look !== NO_LOOK || cam ? " is-on" : ""}`} onClick={() => togglePanel("filter")} aria-expanded={panel === "filter"}>
           <Icon name="filter" />
-          <span>{current?.code ?? "Filter"}</span>
+          <span>{cam?.code ?? current?.code ?? "Filter"}</span>
         </button>
         <button className={`ch-cam-tool${panel === "light" ? " is-open" : ""}${glow ? " is-on" : ""}`} onClick={() => togglePanel("light")} aria-expanded={panel === "light"}>
           <Icon name="lamp" />

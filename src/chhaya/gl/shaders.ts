@@ -12,9 +12,11 @@ void main() {
  * tilt-shift) read the source's mipmaps, so there are no extra passes and
  * the live viewfinder stays fast.
  *
- * Order: geometry → detail → white balance, exposure → dehaze → tone →
- * contrast → colour, skin, HSL → blur → film LUT → split tone → fade →
- * halation → light leak → grain → vignette.
+ * Order: lens → geometry → colour fringing → detail → white balance,
+ * exposure → dehaze → tone → contrast → colour, skin, HSL → blur → film LUT
+ * → skin guard → highlight rolloff → split tone → fade → uneven chemistry →
+ * bloom → halation → light leak → dust → grain → CCD noise → corners →
+ * vignette → fisheye mask.
  */
 export const FRAG = /* glsl */ `#version 300 es
 precision highp float;
@@ -46,6 +48,8 @@ uniform vec2 uGrainOffset;
 uniform float uVignette, uVigMid;
 uniform float uBlur;
 uniform int uBlurMode;
+uniform float uRolloff, uProtect, uBloom, uCcdNoise, uChem, uFringe, uCorners, uLensAmt;
+uniform int uLens;
 
 const float LUT_N = 33.0;
 
@@ -125,13 +129,50 @@ vec3 grade(vec3 c, float haze) {
   return hsv2rgb(hsv);
 }
 
+/** Skin hue mask (oranges with some saturation), 0 … 1. */
+float skinMask(vec3 c) {
+  vec3 h = rgb2hsv(c);
+  return smoothstep(0.12, 0.0, abs(h.x - 0.07)) * smoothstep(0.1, 0.3, h.y) * smoothstep(0.15, 0.35, h.z);
+}
+
 void main() {
   // Textures are stored top row first, so flip y to sample upright.
   vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+  float aspect = uRes.x / uRes.y;
+  float inCircle = 1.0;
+
+  // Lens: barrel bulges the middle; fisheye maps the frame into a circle.
+  if (uLens != 0 && !uBypass) {
+    vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+    if (uLens == 1) {
+      float r2 = dot(p, p) / dot(vec2(aspect, 1.0) * 0.5, vec2(aspect, 1.0) * 0.5);
+      float k = 0.35 * uLensAmt;
+      p *= 1.0 - k * (1.0 - r2);
+    } else {
+      float R = 0.5 * min(aspect, 1.0);    // the circle fits the short side
+      float rn = length(p) / R;
+      inCircle = 1.0 - smoothstep(0.985, 1.0, rn);
+      // How far the frame's edge is in this direction, so the circle's rim lands on it.
+      vec2 dir = rn > 0.0 ? abs(p) / length(p) : vec2(1.0, 0.0);
+      // An ellipse inscribed in the frame: smooth, so lines don't kink, and never past the photo's edge.
+      float edge = inversesqrt(pow(dir.x / (aspect * 0.5), 2.0) + pow(dir.y / 0.5, 2.0)) / R;
+      float reach = mix(1.0, edge, uLensAmt);
+      p = rn > 0.0 ? p / rn * pow(min(rn, 1.0), 1.0 + uLensAmt) * reach : p;  // p / rn has length R
+    }
+    uv = p / vec2(aspect, 1.0) + 0.5;
+  }
+
   vec2 suv = (uXform * vec3(uv, 1.0)).xy;
   vec3 c = texture(uSrc, suv).rgb;
 
   if (uBypass) { outColor = vec4(c, 1.0); return; }
+
+  // Colour fringing: red and blue land a little apart towards the edges.
+  if (uFringe > 0.0) {
+    vec2 d = (uv - 0.5) * uFringe * 0.012;
+    c.r = texture(uSrc, (uXform * vec3(uv + d, 1.0)).xy).r;
+    c.b = texture(uSrc, (uXform * vec3(uv - d, 1.0)).xy).b;
+  }
 
   // Detail, measured against blurred copies of the source.
   if (uSharpness > 0.0) {
@@ -165,8 +206,26 @@ void main() {
   }
 
   // Film look: 33³ LUT, sampled at texel centres.
+  vec3 pre = g;
   vec3 lc = texture(uLut, g * ((LUT_N - 1.0) / LUT_N) + 0.5 / LUT_N).rgb;
   g = mix(g, lc, uLutMix);
+
+  // Skin guard: keep skin's own hue and saturation under strong looks, at the look's brightness.
+  if (uProtect > 0.0) {
+    float m = skinMask(pre) * uProtect;
+    vec3 keep = pre * (luma(g) / max(luma(pre), 0.02));
+    g = mix(g, clamp(keep, 0.0, 1.0), m * 0.85);
+  }
+
+  // Highlight rolloff: a soft shoulder that eases bright tones down, on brightness only so colours hold.
+  if (uRolloff > 0.0) {
+    float knee = 0.6;
+    float a = uRolloff * 0.5;
+    float l0 = luma(g);
+    float t = clamp((l0 - knee) / (1.0 - knee), 0.0, 1.0);
+    float l1 = l0 > knee ? knee + (1.0 - knee) * (t - a * t * t * 0.5) : l0;
+    g = clamp(g * (l1 / max(l0, 0.001)), 0.0, 1.0);
+  }
 
   // Split tone.
   float l = luma(g);
@@ -181,6 +240,22 @@ void main() {
 
   // Fade lifts the blacks.
   g = uFade + g * (1.0 - uFade);
+
+  // Uneven chemistry: slow, blotchy density and colour changes, like instant film developing.
+  if (uChem > 0.0) {
+    vec2 q = uv * vec2(aspect, 1.0);
+    float a = texture(uNoise, q * 0.018 + 0.13).r + texture(uNoise, q * 0.041 + 0.71).r * 0.6 - 0.8;
+    float b = texture(uNoise, q * 0.023 + 0.47).r - 0.5;
+    g = clamp(g * (1.0 + a * uChem * 0.35) + vec3(b, -b * 0.4, -b) * uChem * 0.06, 0.0, 1.0);
+  }
+
+  // Bloom: a soft neutral glow around bright areas.
+  if (uBloom > 0.0) {
+    vec3 b = textureLod(uSrc, suv, lodFor(0.02)).rgb * exp2(uExposure);
+    vec3 b2 = textureLod(uSrc, suv, lodFor(0.06)).rgb * exp2(uExposure);
+    vec3 glow = (b * smoothstep(0.6, 1.0, luma(b)) + b2 * smoothstep(0.65, 1.0, luma(b2))) * 0.5;
+    g = screen(g, glow * uBloom * 0.9);
+  }
 
   // Halation: a warm red glow bleeding from bright areas.
   if (uHalation > 0.0) {
@@ -203,7 +278,6 @@ void main() {
   // Dust: sparse specks (two noise samples must both be high) and rare hairline
   // scratches, placed in photo space so preview and export match.
   if (uDust > 0.0) {
-    float aspect = uRes.x / uRes.y;
     vec2 q = uv * vec2(aspect, 1.0);
     float m = texture(uNoise, q * 1.7 + 0.21).r * texture(uNoise, q * 2.3 + 0.67).r;
     float specks = smoothstep(0.88 - uDust * 0.08, 0.98 - uDust * 0.06, m);
@@ -224,9 +298,25 @@ void main() {
     g = clamp(g + n * uGrain * 0.32 * w, 0.0, 1.0);
   }
 
+  // CCD noise: fine luma and colour speckle, strongest in the shadows like a small digital sensor.
+  if (uCcdNoise > 0.0) {
+    float px = max(uRes.x / 1600.0, 0.5);
+    vec2 q = gl_FragCoord.xy / (256.0 * px) + uGrainOffset * 3.1;
+    vec3 n = vec3(texture(uNoise, q + 0.11).r, texture(uNoise, q * 1.3 + 0.53).r, texture(uNoise, q * 0.9 + 0.29).r) - 0.5;
+    float ln = texture(uNoise, q * 1.7 + 0.77).r - 0.5;
+    float w = 0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.7, luma(g)));
+    g = clamp(g + (ln * 0.6 + n * 0.8) * uCcdNoise * 0.16 * w, 0.0, 1.0);
+  }
+
+  // Corners: a brighter centre and darker, warmer corners, like an old small lens.
+  if (uCorners > 0.0) {
+    vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
+    float d2 = dot(p, p) / dot(vec2(aspect, 1.0) * 0.5, vec2(aspect, 1.0) * 0.5);
+    g = clamp(g * (1.0 + uCorners * (0.1 * (1.0 - d2) - 0.22 * d2)) + vec3(0.03, 0.012, -0.03) * uCorners * d2, 0.0, 1.0);
+  }
+
   // Vignette.
   if (uVignette != 0.0) {
-    float aspect = uRes.x / uRes.y;
     vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
     float d = length(p) / (0.5 * length(vec2(aspect, 1.0)));
     float f = smoothstep(uVigMid, 1.05, d);
@@ -234,5 +324,5 @@ void main() {
     else g = mix(g, vec3(1.0), -uVignette * f * 0.7);
   }
 
-  outColor = vec4(g, 1.0);
+  outColor = vec4(g * inCircle, 1.0);
 }`;

@@ -1,8 +1,9 @@
 import { DEFAULT_EDIT, type Edit, mergeEdit } from "./edit";
 import PRESET_DATA from "./data/presets.json";
 import { getLook, NO_LOOK } from "./looks";
+import { CAMERAS, cameraEdit } from "./cameras";
 
-export const CATEGORIES = ["Vintage", "Film", "Instagram style", "Cinematic", "Black and white", "Soft"] as const;
+export const CATEGORIES = ["Cameras", "Vintage", "Film", "Instagram style", "Cinematic", "Black and white", "Soft"] as const;
 export type Category = (typeof CATEGORIES)[number] | "Mine";
 
 /** A preset is a look plus adjustments plus a frame (or ASCII), saved together. */
@@ -29,8 +30,19 @@ type PresetRow = {
   edit: Parameters<typeof mergeEdit>[1];
 };
 
+/** Camera bodies (cameras.ts) come first, then the presets from data/presets.json. */
+const CAMERA_PRESETS: Preset[] = CAMERAS.map((c) => ({
+  id: `camera-${c.id}`,
+  name: c.name,
+  goodFor: c.blurb,
+  category: "Cameras",
+  intensity: 100,
+  code: c.code,
+  edit: cameraEdit(c),
+}));
+
 /** Presets are data (data/presets.json): adding one means adding one entry. */
-export const PRESETS: Preset[] = (PRESET_DATA as PresetRow[]).map((r) => {
+export const PRESETS: Preset[] = [...CAMERA_PRESETS, ...(PRESET_DATA as PresetRow[]).map((r) => {
   const edit = mergeEdit(DEFAULT_EDIT, r.edit);
   return {
     id: r.id,
@@ -41,7 +53,7 @@ export const PRESETS: Preset[] = (PRESET_DATA as PresetRow[]).map((r) => {
     code: r.code ?? getLook(edit.look)?.code ?? "—",
     edit,
   };
-});
+})];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -59,6 +71,8 @@ export function blendEdit(base: Edit, target: Edit, t: number): Edit {
     if (typeof a === "number" && typeof b === "number") (out[k] as number) = lerp(a, b, t);
   }
   out.hsl = target.hsl.map((v, i) => lerp(base.hsl[i], v, t));
+  // Choices, not amounts: they switch over rather than blend.
+  for (const k of ["lens", "leakStyle", "blurMode"] as const) out[k] = target[k];
   if (target.look !== NO_LOOK) out.strength = target.strength * t;
   else {
     out.look = base.look;

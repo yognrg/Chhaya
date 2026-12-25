@@ -7,6 +7,7 @@ import { Develop, type Tab } from "./components/Develop";
 import { DEFAULT_EDIT, type Edit, mergeEdit } from "./edit";
 import { Intro } from "./components/Intro";
 import { NO_LOOK } from "./looks";
+import { cameraEdit, getCamera } from "./cameras";
 import { loadImportedLuts } from "./lut-import";
 import { DEFAULT_GRID } from "./grids";
 
@@ -19,6 +20,7 @@ export function Chhaya() {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [shot, setShot] = useState(0);
   const [look, setLook] = useState(NO_LOOK);
+  const [body, setBody] = useState<string | null>(null);
   const [mode, setMode] = useState<CameraMode>("photo");
   const [grid, setGrid] = useState(DEFAULT_GRID);
   const [start, setStart] = useState<{ edit: Edit; tab: Tab }>({ edit: DEFAULT_EDIT, tab: "looks" });
@@ -29,11 +31,14 @@ export function Chhaya() {
 
   const open = useCallback((p: Photo, origin: "intro" | "camera", shotMode: CameraMode = "photo", gridId = DEFAULT_GRID) => {
     // The camera's look carries over; ASCII and strip shots open ready to go.
+    // A camera body brings its whole kit; a strip still gets its grid.
+    const cam = origin === "camera" ? getCamera(body) : undefined;
+    const base = cam ? cameraEdit(cam) : DEFAULT_EDIT;
     setStart({
-      edit: mergeEdit(DEFAULT_EDIT, {
-        look: origin === "camera" ? look : NO_LOOK,
+      edit: mergeEdit(base, {
+        look: cam ? base.look : origin === "camera" ? look : NO_LOOK,
         ascii: { enabled: shotMode === "ascii" },
-        frame: p.strip > 1 ? { kind: "grid", grid: gridId } : { kind: "none" },
+        frame: p.strip > 1 ? { kind: "grid", grid: gridId } : cam ? {} : { kind: "none" },
       }),
       tab: shotMode === "ascii" ? "ascii" : p.strip > 1 ? "print" : "looks",
     });
@@ -44,7 +49,7 @@ export function Chhaya() {
     setShot((n) => n + 1);
     setFrom(origin);
     setScreen("develop");
-  }, [look]);
+  }, [look, body]);
 
   const upload = useCallback(
     (file: File, origin: "intro" | "camera") => {
@@ -78,9 +83,18 @@ export function Chhaya() {
       {screen === "camera" && (
         <Camera
           look={look}
+          body={body}
+          onBodyChange={(id) => {
+            setBody(id);
+            setLook(getCamera(id)?.edit.look ?? NO_LOOK);
+          }}
           mode={mode}
           onModeChange={setMode}
-          onLookChange={setLook}
+          onLookChange={(id) => {
+            // Picking a plain look leaves the camera body.
+            setBody(null);
+            setLook(id);
+          }}
           onCapture={(p, m, g) => open(p, "camera", m, g)}
           grid={grid}
           onGridChange={setGrid}

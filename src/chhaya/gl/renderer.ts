@@ -61,6 +61,7 @@ const UNIFORMS = [
   "uFade", "uDust", "uHalation", "uLeak", "uLeakStyle",
   "uGrain", "uGrainSize", "uGrainRough", "uGrainOffset",
   "uVignette", "uVigMid", "uBlur", "uBlurMode",
+  "uRolloff", "uProtect", "uBloom", "uCcdNoise", "uChem", "uFringe", "uCorners", "uLensAmt", "uLens",
 ] as const;
 
 /**
@@ -231,7 +232,7 @@ export class Renderer {
     gl.uniform1f(u.uDust, e.dust / 100);
     gl.uniform1f(u.uHalation, Math.min(1, (look?.halation ?? 0) * mix + e.halation / 100));
     gl.uniform1f(u.uLeak, e.leak / 100);
-    gl.uniform1i(u.uLeakStyle, e.leakStyle);
+    gl.uniform1i(u.uLeakStyle, Math.round(e.leakStyle));
     gl.uniform1f(u.uGrain, (look?.grain ?? 0) * mix + e.grain / 100);
     gl.uniform1f(u.uGrainSize, (look?.grainSize ?? 1) * (0.4 + (e.grainSize / 100) * 1.2));
     gl.uniform1f(u.uGrainRough, e.grainRough / 100);
@@ -240,7 +241,18 @@ export class Renderer {
     gl.uniform1f(u.uVignette, Math.max(-1, Math.min(1, (look?.vignette ?? 0) * mix + e.vignette / 100)));
     gl.uniform1f(u.uVigMid, 0.05 + (e.vignetteMid / 100) * 0.7);
     gl.uniform1f(u.uBlur, e.blur / 100);
-    gl.uniform1i(u.uBlurMode, e.blurMode);
+    gl.uniform1i(u.uBlurMode, Math.round(e.blurMode));
+    // Camera character. Older saved edits may not have these, so default to off.
+    const n = (v: number | undefined) => (v ?? 0) / 100;
+    gl.uniform1f(u.uRolloff, n(e.rolloff));
+    gl.uniform1f(u.uProtect, n(e.protect));
+    gl.uniform1f(u.uBloom, n(e.bloom));
+    gl.uniform1f(u.uCcdNoise, n(e.noise));
+    gl.uniform1f(u.uChem, n(e.chemistry));
+    gl.uniform1f(u.uFringe, n(e.fringe));
+    gl.uniform1f(u.uCorners, n(e.corners));
+    gl.uniform1f(u.uLensAmt, (e.lensAmount ?? 60) / 100);
+    gl.uniform1i(u.uLens, Math.round(e.lens ?? 0));
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

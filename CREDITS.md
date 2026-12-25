@@ -31,6 +31,17 @@ the public W3C specs (Filter Effects for `sepia`, `saturate`, `hue-rotate`,
 | [ASCII Magic](https://www.ascii-magic.com) | Proprietary | The feature list for the ASCII tab: picture styles (pixel art, halftone, mosaic, bricks), palettes, glitch, grain, CRT curve and saved recipes. Only the ideas; all code is our own. |
 | [cifilter.app](https://github.com/noahsark769/cifilter.app) | MIT | Reference for Core Image effect names (sepia tone, false colour, photo effects). |
 
+## dazz-retro-camera (MIT)
+
+[ganjmeng/dazz-retro-camera](https://github.com/ganjmeng/dazz-retro-camera), MIT License, © 2026 DAZZ Team.
+Ideas only: the idea of camera bodies that bundle a look, effects, frame and
+sound, and the list of effect kinds (highlight rolloff, skin protection, bloom,
+CCD noise, uneven chemistry, centre gain and corner falloff, chromatic
+fringing, barrel and fisheye lenses, coloured date stamps, synthesised shutter
+sounds). Chhaya's shader code, sound synthesis, numbers and camera names are
+our own; no code, data or names were copied, and none of that project's camera
+names or branding are used.
+
 ## LUT files
 
 Chhaya ships no third-party LUT files. You can import your own `.cube` or
