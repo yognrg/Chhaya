@@ -1,5 +1,9 @@
 # Changelog
 
+## Louder shutter sounds
+
+- Shutter sounds are about 20 dB louder on phone speakers: bass a phone can't play is cut, the 2–4 kHz range is lifted, and the sound is compressed and soft-clipped so it is loud without crackling.
+
 ## Security update
 
 - Next.js upgraded from 16.4.3 to 16.5.3, which fixes the published Next.js security advisories for 16.0.0–16.4.4. A `semver` advisory in the build tooling is fixed too; `npm audit` reports none.
