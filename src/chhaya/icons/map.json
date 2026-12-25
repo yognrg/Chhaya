@@ -68,5 +68,8 @@
   "fringe": "rainbow",
   "lens": "focus",
   "corners": "square-dashed",
-  "camera": "camera"
+  "camera": "camera",
+  "flash": "zap",
+  "flashOff": "zap-off",
+  "torch": "flashlight"
 }

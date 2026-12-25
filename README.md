@@ -45,6 +45,7 @@
 **Cameras**
 - 36 camera bodies in five groups (Digital, Film, Instant, Toy, Mono), each a full kit: look, lens, grain or CCD noise, fringing, chemistry, print frame, date stamp and shutter sound. For example Pocket CCD, Webcam '06, Compact 35, Cine 16, Instant Square, Lomo Cross, Pinhole, Infrared and Sun Print.
 - Kept apart from filters: a Camera button on the camera screen, and a Cameras tab in the editor for any photo.
+- Phone flash on the back camera: Off, Auto, On or Light, where the browser allows it.
 - Shutter sounds made in the browser (film SLR, instant, digicam, toy), with an on/off switch in the Timer panel.
 
 **Edit**
