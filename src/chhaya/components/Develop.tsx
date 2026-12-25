@@ -13,6 +13,7 @@ import { getLook, LOOKS, NO_LOOK } from "../looks";
 import { importLut, removeImportedLut } from "../lut-import";
 import {
   blendEdit,
+  CAMERA_PRESETS,
   CATEGORIES,
   type Category,
   loadCustomPresets,
@@ -32,12 +33,14 @@ import { PrintPanel } from "./PrintPanel";
 import { type Ready, SaveSheet } from "./SaveSheet";
 import { UploadButton } from "./UploadButton";
 
-export type Tab = "presets" | "looks" | "adjust" | "ascii" | "print";
+export type Tab = "presets" | "cameras" | "looks" | "adjust" | "ascii" | "print";
 
 type Props = {
   photo: Photo;
   initialEdit: Edit;
   initialTab: Tab;
+  /** The preset (or camera) the photo starts with, if any. */
+  initialPreset?: string | null;
   onBack: () => void;
 };
 
@@ -46,13 +49,14 @@ type SaveState = "idle" | "menu" | "working" | "done" | "error";
 const THUMB = 120;
 const TABS: { id: Tab; label: string }[] = [
   { id: "presets", label: "Presets" },
+  { id: "cameras", label: "Cameras" },
   { id: "looks", label: "Looks" },
   { id: "adjust", label: "Adjust" },
   { id: "ascii", label: "ASCII" },
   { id: "print", label: "Print" },
 ];
 
-export function Develop({ photo, initialEdit, initialTab, onBack }: Props) {
+export function Develop({ photo, initialEdit, initialTab, initialPreset = null, onBack }: Props) {
   const history = useHistory<Edit>(initialEdit);
   const edit = history.value;
 
@@ -61,7 +65,7 @@ export function Develop({ photo, initialEdit, initialTab, onBack }: Props) {
   const [compare, setCompare] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState<Preset[]>([]);
-  const [presetId, setPresetId] = useState<string | null>(null);
+  const [presetId, setPresetId] = useState<string | null>(initialPreset);
   const [category, setCategory] = useState<Category | "All" | "Favourites">("All");
   const [favs, setFavs] = useState<string[]>([]);
   const [intensity, setIntensity] = useState(100);
@@ -191,7 +195,7 @@ export function Develop({ photo, initialEdit, initialTab, onBack }: Props) {
       const out: Record<string, string> = {};
       const jobs: [string, Edit][] = [
         ...strip.map((id): [string, Edit] => [id, { ...DEFAULT_EDIT, look: id }]),
-        ...PRESETS.map((p): [string, Edit] => [`preset:${p.id}`, p.edit]),
+        ...[...CAMERA_PRESETS, ...PRESETS].map((p): [string, Edit] => [`preset:${p.id}`, p.edit]),
         ...loadCustomPresets().map((p): [string, Edit] => [`preset:${p.id}`, p.edit]),
       ];
       // Small batches with a pause between, so the editor stays responsive while ~200 previews render.
@@ -389,9 +393,11 @@ export function Develop({ photo, initialEdit, initialTab, onBack }: Props) {
   const shownPresets = allPresets.filter((p) =>
     category === "All" ? true : category === "Favourites" ? favs.includes(p.id) : p.category === category,
   );
-  const preset = allPresets.find((p) => p.id === presetId);
+  const preset = [...CAMERA_PRESETS, ...allPresets].find((p) => p.id === presetId);
+  const isCamera = preset?.category === "Cameras";
   const dotFor: Record<Tab, boolean> = {
-    presets: !!preset,
+    presets: !!preset && !isCamera,
+    cameras: isCamera,
     looks: edit.look !== NO_LOOK,
     adjust: isAdjusted(edit),
     ascii: edit.ascii.enabled,
@@ -495,7 +501,7 @@ export function Develop({ photo, initialEdit, initialTab, onBack }: Props) {
         {tab === "presets" && (
           <>
             <div className="ch-panel-control">
-              {preset ? (
+              {preset && !isCamera ? (
                 <div className="ch-control" key={preset.id}>
                   <div className="ch-control-head">
                     <span className="ch-control-name">{preset.name}</span>
@@ -571,6 +577,72 @@ export function Develop({ photo, initialEdit, initialTab, onBack }: Props) {
                       {p.edit.ascii.enabled && <span className="ch-thumb-badge">ASCII</span>}
                       {favs.includes(p.id) && <span className="ch-thumb-star" aria-hidden="true">★</span>}
                       {p.custom && on && <span className="ch-thumb-badge">delete</span>}
+                    </span>
+                    <span className="ch-look-code ch-preset-name">{p.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {tab === "cameras" && (
+          <>
+            <div className="ch-panel-control">
+              {preset && isCamera ? (
+                <div className="ch-control" key={preset.id}>
+                  <div className="ch-control-head">
+                    <span className="ch-control-name">{preset.name}</span>
+                    <span className="ch-head-actions">
+                      <button
+                        className={`ch-icon-btn ch-icon-sm${favs.includes(preset.id) ? " is-fav" : ""}`}
+                        aria-label={favs.includes(preset.id) ? "Remove from favourites" : "Add to favourites"}
+                        aria-pressed={favs.includes(preset.id)}
+                        onClick={() => toggleFav(preset.id)}
+                      >
+                        <Icon name="star" size={18} />
+                      </button>
+                    </span>
+                  </div>
+                  <span className="ch-label ch-faint ch-preset-meta">
+                    {preset.goodFor}
+                  </span>
+                  <HairlineSlider
+                    label={`${preset.name} intensity`}
+                    value={intensity}
+                    min={0}
+                    max={100}
+                    step={1}
+                    defaultValue={preset.intensity}
+                    decimals={0}
+                    signed={false}
+                    onChange={(v) => applyPreset(preset, v, true)}
+                  />
+                </div>
+              ) : (
+                <div className="ch-control ch-control-quiet" key="none">
+                  <span className="ch-control-name">Cameras</span>
+                  <span className="ch-label ch-faint">{CAMERA_PRESETS.length} cameras · look, lens, grain, frame and date stamp together</span>
+                </div>
+              )}
+            </div>
+            <div className="ch-looks" role="listbox" aria-label="Cameras">
+              {CAMERA_PRESETS.map((p) => {
+                const on = p.id === presetId;
+                return (
+                  <button
+                    key={p.id}
+                    role="option"
+                    aria-selected={on}
+                    aria-label={`${p.name}: ${p.goodFor}`}
+                    className={`ch-look ch-preset${on ? " is-on" : ""}`}
+                    onClick={() => (on ? undefined : applyPreset(p))}
+                  >
+                    <span
+                      className="ch-look-thumb"
+                      style={thumbs[`preset:${p.id}`] ? { backgroundImage: `url(${thumbs[`preset:${p.id}`]})` } : undefined}
+                    >
+                      {favs.includes(p.id) && <span className="ch-thumb-star" aria-hidden="true">★</span>}
                     </span>
                     <span className="ch-look-code ch-preset-name">{p.name}</span>
                   </button>

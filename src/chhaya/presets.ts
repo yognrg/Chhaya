@@ -3,8 +3,8 @@ import PRESET_DATA from "./data/presets.json";
 import { getLook, NO_LOOK } from "./looks";
 import { CAMERAS, cameraEdit } from "./cameras";
 
-export const CATEGORIES = ["Cameras", "Vintage", "Film", "Instagram style", "Cinematic", "Black and white", "Soft"] as const;
-export type Category = (typeof CATEGORIES)[number] | "Mine";
+export const CATEGORIES = ["Vintage", "Film", "Instagram style", "Cinematic", "Black and white", "Soft"] as const;
+export type Category = (typeof CATEGORIES)[number] | "Mine" | "Cameras";
 
 /** A preset is a look plus adjustments plus a frame (or ASCII), saved together. */
 export type Preset = {
@@ -30,8 +30,8 @@ type PresetRow = {
   edit: Parameters<typeof mergeEdit>[1];
 };
 
-/** Camera bodies (cameras.ts) come first, then the presets from data/presets.json. */
-const CAMERA_PRESETS: Preset[] = CAMERAS.map((c) => ({
+/** Camera bodies (cameras.ts), shown in their own Cameras tab, apart from the presets. */
+export const CAMERA_PRESETS: Preset[] = CAMERAS.map((c) => ({
   id: `camera-${c.id}`,
   name: c.name,
   goodFor: c.blurb,
@@ -42,7 +42,7 @@ const CAMERA_PRESETS: Preset[] = CAMERAS.map((c) => ({
 }));
 
 /** Presets are data (data/presets.json): adding one means adding one entry. */
-export const PRESETS: Preset[] = [...CAMERA_PRESETS, ...(PRESET_DATA as PresetRow[]).map((r) => {
+export const PRESETS: Preset[] = (PRESET_DATA as PresetRow[]).map((r) => {
   const edit = mergeEdit(DEFAULT_EDIT, r.edit);
   return {
     id: r.id,
@@ -53,7 +53,7 @@ export const PRESETS: Preset[] = [...CAMERA_PRESETS, ...(PRESET_DATA as PresetRo
     code: r.code ?? getLook(edit.look)?.code ?? "—",
     edit,
   };
-})];
+});
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 

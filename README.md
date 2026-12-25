@@ -44,7 +44,7 @@
 
 **Cameras**
 - 16 camera bodies, each a full kit: look, lens, grain or CCD noise, fringing, chemistry, print frame, date stamp and shutter sound. For example Pocket CCD, Compact 35, Throwaway, Instant Square, Fisheye, Street Mono and Camcorder.
-- Pick one in the camera's Filter panel, or apply it to any photo from Presets → Cameras.
+- Kept apart from filters: a Camera button on the camera screen, and a Cameras tab in the editor for any photo.
 - Shutter sounds made in the browser (film SLR, instant, digicam, toy), with an on/off switch in the Timer panel.
 
 **Edit**

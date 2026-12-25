@@ -1,5 +1,12 @@
 # Changelog
 
+## Cameras in their own place
+
+- Camera bodies are separate from filters and presets: a **Camera** button on the camera screen (after Timer) and a **Cameras** tab in the editor (after Presets).
+- Filter shows looks only, and Presets shows presets only.
+- A photo taken with a camera opens on the Cameras tab with that camera picked and its intensity slider ready.
+- The camera toolbar buttons share the width on narrow phones, and the editor's six tabs fit in one row.
+
 ## Louder shutter sounds
 
 - Shutter sounds are about 20 dB louder on phone speakers: bass a phone can't play is cut, the 2–4 kHz range is lifted, and the sound is compressed and soft-clipped so it is loud without crackling.

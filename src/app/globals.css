@@ -929,6 +929,13 @@ button:disabled {
   .ch-tab {
     letter-spacing: 0.12em;
   }
+}
+/* Six tabs on a phone: tighter tracking so they all fit in one row. */
+@media (max-width: 480px) {
+  .ch-tab {
+    padding: 0 4px;
+    letter-spacing: 0.05em;
+  }
   .ch-tool-label {
     max-width: 100%;
     overflow: hidden;
@@ -1326,8 +1333,9 @@ button:disabled {
 }
 .ch-cam-tool {
   position: relative;
-  /* Equal widths, so the row stays even whatever the labels say. */
-  flex: 0 0 80px;
+  /* Equal widths, so the row stays even whatever the labels say; they share narrow screens. */
+  flex: 1 1 0;
+  max-width: 80px;
   min-width: 0;
   height: 56px;
   padding: 0 var(--space-1);
