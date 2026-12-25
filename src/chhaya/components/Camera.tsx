@@ -17,7 +17,7 @@ import { DEFAULT_ASCII, DEFAULT_EDIT } from "../edit";
 import { cropMatrix } from "../geometry";
 import { coverCrop, Renderer } from "../gl/renderer";
 import { getLook, LOOKS, NO_LOOK } from "../looks";
-import { CAMERAS, cameraEdit, getCamera } from "../cameras";
+import { CAMERA_GROUPS, CAMERAS, cameraEdit, getCamera } from "../cameras";
 import { playShutter, setSoundOn, soundOn, unlockAudio } from "../sounds";
 import { GridTile } from "./GridTile";
 import { Icon } from "./Icon";
@@ -113,6 +113,7 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
   const [glowLevel, setGlowLevel] = useState(70);
   const [customGlow, setCustomGlow] = useState("#FFB38A");
   const [lookFamily, setLookFamily] = useState("All");
+  const [camGroup, setCamGroup] = useState("All");
   const [sound, setSound] = useState(true);
   useEffect(() => setSound(soundOn()), []);
   const [count, setCount] = useState<number | null>(null);
@@ -483,13 +484,20 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
 
           {panel === "cameras" && (
             <>
+              <div className="ch-chips ch-cam-chips" role="radiogroup" aria-label="Camera type">
+                {["All", ...CAMERA_GROUPS].map((g) => (
+                  <button key={g} role="radio" aria-checked={camGroup === g} className={`ch-chip${camGroup === g ? " is-on" : ""}`} onClick={() => setCamGroup(g)}>
+                    {g}
+                  </button>
+                ))}
+              </div>
                 <div className="ch-cam-looks" role="listbox" aria-label="Cameras">
                   <button role="option" aria-selected={!cam} className={`ch-cam-look${!cam ? " is-on" : ""}`} onClick={() => onBodyChange(null)}>
                     <span className="ch-cam-look-sw" style={{ background: "#3a3936" }} />
                     <span className="ch-cam-look-code">—</span>
                     <span className="ch-cam-look-name">No camera</span>
                   </button>
-                  {CAMERAS.map((c) => (
+                  {CAMERAS.filter((c) => camGroup === "All" || c.group === camGroup).map((c) => (
                     <button
                       key={c.id}
                       role="option"

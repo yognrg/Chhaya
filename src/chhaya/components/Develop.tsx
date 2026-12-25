@@ -1,5 +1,6 @@
 "use client";
 
+import { CAMERA_GROUPS, type CameraGroup, getCamera } from "../cameras";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AsciiGrid, gridToText } from "../ascii";
 import type { Photo } from "../camera";
@@ -66,6 +67,7 @@ export function Develop({ photo, initialEdit, initialTab, initialPreset = null, 
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState<Preset[]>([]);
   const [presetId, setPresetId] = useState<string | null>(initialPreset);
+  const [camGroup, setCamGroup] = useState<CameraGroup | "All">("All");
   const [category, setCategory] = useState<Category | "All" | "Favourites">("All");
   const [favs, setFavs] = useState<string[]>([]);
   const [intensity, setIntensity] = useState(100);
@@ -626,8 +628,14 @@ export function Develop({ photo, initialEdit, initialTab, initialPreset = null, 
                 </div>
               )}
             </div>
+            <Chips
+              label="Camera type"
+              value={camGroup}
+              options={(["All", ...CAMERA_GROUPS] as const).map((g) => ({ value: g, label: g }))}
+              onChange={setCamGroup}
+            />
             <div className="ch-looks" role="listbox" aria-label="Cameras">
-              {CAMERA_PRESETS.map((p) => {
+              {CAMERA_PRESETS.filter((p) => camGroup === "All" || getCamera(p.id.slice(7))?.group === camGroup).map((p) => {
                 const on = p.id === presetId;
                 return (
                   <button

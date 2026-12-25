@@ -1,5 +1,13 @@
 # Changelog
 
+## 20 more cameras (36 in all)
+
+- **Digital:** Webcam '06, Phone '10, Neon CCD, Tilt Mini.
+- **Film:** Half Frame, Rangefinder, Slide 64, Medium Format, Landscape 50, Cine 16, Golden 200, Expired '98.
+- **Toy:** Lomo Cross, Redscale, Pinhole, Kids Cam.
+- **Mono:** Night 3200, Infrared, Sepia Box, Sun Print.
+- Cameras are grouped into Digital, Film, Instant, Toy and Mono, with chips to filter them on the camera screen and in the editor's Cameras tab.
+
 ## Cameras in their own place
 
 - Camera bodies are separate from filters and presets: a **Camera** button on the camera screen (after Timer) and a **Cameras** tab in the editor (after Presets).
