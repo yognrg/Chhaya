@@ -1,5 +1,9 @@
 # Changelog
 
+## Security update
+
+- Next.js upgraded from 16.4.3 to 16.5.3, which fixes the published Next.js security advisories for 16.0.0–16.4.4. A `semver` advisory in the build tooling is fixed too; `npm audit` reports none.
+
 ## Camera bodies, new film effects and shutter sounds
 
 - **16 camera bodies:** each sets the look, lens, grain or noise, fringing, chemistry, print frame, date stamp and shutter sound together. In the camera's Filter panel (Cameras) and in Presets → Cameras for uploaded photos.
