@@ -59,5 +59,14 @@
   "external": "external-link",
   "style": "shapes",
   "recipe": "wand-sparkles",
-  "glitch": "zap"
+  "glitch": "zap",
+  "rolloff": "sunset",
+  "protect": "shield-check",
+  "bloom": "sparkle",
+  "noise": "tv-minimal",
+  "chemistry": "flask-conical",
+  "fringe": "rainbow",
+  "lens": "focus",
+  "corners": "square-dashed",
+  "camera": "camera"
 }

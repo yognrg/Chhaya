@@ -94,6 +94,8 @@ export type FrameSettings = {
   kind: FrameKind;
   caption: string;
   date: boolean;
+  /** Colour of the date stamp's digits. */
+  dateColor: "orange" | "red" | "yellow" | "blue" | "white";
   /** Plain border: colour and thickness (% of the long side). */
   borderColor: "white" | "black";
   borderSize: number;
@@ -107,6 +109,7 @@ export const DEFAULT_FRAME: FrameSettings = {
   kind: "none",
   caption: "",
   date: false,
+  dateColor: "orange",
   borderColor: "white",
   borderSize: 6,
   paper: 30,
@@ -157,6 +160,17 @@ export type Edit = {
   halation: number;
   leak: number;
   leakStyle: number;
+  /** Camera character (from real camera behaviour). */
+  rolloff: number;
+  protect: number;
+  bloom: number;
+  noise: number;
+  chemistry: number;
+  fringe: number;
+  /** 0 none, 1 barrel, 2 fisheye. */
+  lens: number;
+  lensAmount: number;
+  corners: number;
   // Effects
   vignette: number;
   vignetteMid: number;
@@ -201,6 +215,15 @@ export const DEFAULT_EDIT: Edit = {
   halation: 0,
   leak: 0,
   leakStyle: 0,
+  rolloff: 0,
+  protect: 0,
+  bloom: 0,
+  noise: 0,
+  chemistry: 0,
+  fringe: 0,
+  lens: 0,
+  lensAmount: 60,
+  corners: 0,
   vignette: 0,
   vignetteMid: 50,
   blur: 0,
@@ -295,18 +318,20 @@ const geo = <K extends keyof Geometry>(key: K, v: Geometry[K]) => (e: Edit): Edi
   geometry: { ...e.geometry, [key]: v },
 });
 
-/** 22 adjustments in six groups. */
+/** 32 adjustments in six groups. */
 export const TOOLS: Tool[] = [
   { id: "exposure", label: "Exposure", short: "Expo", group: "Light", params: [num("exposure", "Exposure", -3, 3, { step: 0.1, decimals: 1 })] },
   { id: "contrast", label: "Contrast", short: "Contrast", group: "Light", params: [num("contrast", "Contrast")] },
   { id: "highlights", label: "Highlights", short: "Highs", group: "Light", params: [num("highlights", "Highlights")] },
   { id: "shadows", label: "Shadows", short: "Shadows", group: "Light", params: [num("shadows", "Shadows")] },
   { id: "whites", label: "Whites / Blacks", short: "W / B", group: "Light", params: [num("whites", "Whites"), num("blacks", "Blacks")] },
+  { id: "rolloff", label: "Highlight rolloff", short: "Rolloff", group: "Light", params: [num("rolloff", "Rolloff", 0, 100)] },
   { id: "temperature", label: "Temperature", short: "Temp", group: "Colour", params: [num("temperature", "Temperature")] },
   { id: "tint", label: "Tint", short: "Tint", group: "Colour", params: [num("tint", "Tint")] },
   { id: "saturation", label: "Saturation", short: "Sat", group: "Colour", params: [num("saturation", "Saturation")] },
   { id: "vibrance", label: "Vibrance", short: "Vibrance", group: "Colour", params: [num("vibrance", "Vibrance")] },
   { id: "skin", label: "Skin tone", short: "Skin", group: "Colour", params: [num("skin", "Skin tone")] },
+  { id: "protect", label: "Skin guard", short: "Guard", group: "Colour", params: [num("protect", "Protect skin", 0, 100)] },
   { id: "hsl", label: "HSL", short: "HSL", group: "Colour", hsl: true, params: [] },
   {
     id: "split",
@@ -335,6 +360,9 @@ export const TOOLS: Tool[] = [
   { id: "fade", label: "Fade", short: "Fade", group: "Film", params: [num("fade", "Fade", 0, 100)] },
   { id: "dust", label: "Dust", short: "Dust", group: "Film", params: [num("dust", "Dust", 0, 100)] },
   { id: "halation", label: "Halation", short: "Halation", group: "Film", params: [num("halation", "Halation", 0, 100)] },
+  { id: "bloom", label: "Bloom", short: "Bloom", group: "Film", params: [num("bloom", "Bloom", 0, 100)] },
+  { id: "noise", label: "CCD noise", short: "Noise", group: "Film", params: [num("noise", "Noise", 0, 100)] },
+  { id: "chemistry", label: "Uneven chemistry", short: "Chemistry", group: "Film", params: [num("chemistry", "Chemistry", 0, 100)] },
   {
     id: "leak",
     label: "Light leak",
@@ -362,6 +390,28 @@ export const TOOLS: Tool[] = [
     short: "Vignette",
     group: "Effects",
     params: [num("vignette", "Amount"), num("vignetteMid", "Midpoint", 0, 100)],
+  },
+  { id: "corners", label: "Lens corners", short: "Corners", group: "Effects", params: [num("corners", "Corners", 0, 100)] },
+  { id: "fringe", label: "Colour fringing", short: "Fringe", group: "Effects", params: [num("fringe", "Fringe", 0, 100)] },
+  {
+    id: "lens",
+    label: "Lens",
+    short: "Lens",
+    group: "Effects",
+    params: [
+      {
+        kind: "choice",
+        label: "Lens",
+        options: [
+          { value: "0", label: "Normal" },
+          { value: "1", label: "Barrel" },
+          { value: "2", label: "Fisheye" },
+        ],
+        get: (e) => String(e.lens),
+        set: (e, v) => ({ ...e, lens: Number(v) }),
+      },
+      num("lensAmount", "Strength", 0, 100),
+    ],
   },
   {
     id: "blur",
@@ -422,6 +472,7 @@ export function isToolEdited(e: Edit, t: Tool) {
     const g = e.geometry;
     return g.aspect !== "original" || g.rotate !== 0 || g.flip || g.straighten !== 0;
   }
+  if (t.id === "lens") return e.lens !== 0;
   // Choice params only count when their amount slider is in use.
   return t.params.some((p) => p.kind === "slider" && isParamEdited(e, p));
 }

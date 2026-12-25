@@ -160,8 +160,18 @@ function markOnPhoto(ctx: Ctx, image: Rect, when: Date) {
   watermark(ctx, image.x + image.w / 2, image.y + image.h - margin, size, when, ink, faint, true);
 }
 
-/** Orange seven-segment-style date in the corner, like a 90s point-and-shoot. */
-function dateStamp(ctx: Ctx, r: Rect, when: Date) {
+/** Digit colour and glow for each date stamp colour. */
+const DATE_INK: Record<FrameSettings["dateColor"], [string, string]> = {
+  orange: ["#ff9a3c", "rgba(255,120,30,0.9)"],
+  red: ["#ff4a3a", "rgba(255,40,20,0.9)"],
+  yellow: ["#ffd84a", "rgba(255,190,30,0.85)"],
+  blue: ["#6fb4ff", "rgba(60,140,255,0.85)"],
+  white: ["#f6f5f2", "rgba(255,255,255,0.6)"],
+};
+
+/** Seven-segment-style date in the corner, like a 90s point-and-shoot. */
+function dateStamp(ctx: Ctx, r: Rect, when: Date, color: FrameSettings["dateColor"] = "orange") {
+  const [ink, glow] = DATE_INK[color] ?? DATE_INK.orange;
   const p = (n: number) => String(n).padStart(2, "0");
   const text = `'${p(when.getFullYear() % 100)} ${p(when.getMonth() + 1)} ${p(when.getDate())}`;
   const size = Math.max(10, Math.min(r.w, r.h) * 0.05);
@@ -169,9 +179,9 @@ function dateStamp(ctx: Ctx, r: Rect, when: Date) {
   ctx.font = `600 ${size}px ${cssVar("--font-vt323", "ui-monospace")}, ui-monospace, monospace`;
   ctx.textAlign = "right";
   ctx.textBaseline = "bottom";
-  ctx.shadowColor = "rgba(255,120,30,0.9)";
+  ctx.shadowColor = glow;
   ctx.shadowBlur = size * 0.5;
-  ctx.fillStyle = "#ff9a3c";
+  ctx.fillStyle = ink;
   ctx.fillText(text, r.x + r.w - size * 0.8, r.y + r.h - size * 0.6);
   ctx.restore();
 }
@@ -206,7 +216,7 @@ export function compose(
     const ctx = hq(c);
     ctx.drawImage(img, 0, 0, iw, ih);
     const image = { x: 0, y: 0, w: iw, h: ih };
-    if (f.date) dateStamp(ctx, image, date);
+    if (f.date) dateStamp(ctx, image, date, f.dateColor);
     markOnPhoto(ctx, image, date);
     return { canvas: c, image };
   }
@@ -220,7 +230,7 @@ export function compose(
     paper(ctx, { x: 0, y: 0, w: c.width, h: c.height }, f.borderColor === "white" ? f.paper : 0);
     const image = { x: t, y: t, w: iw, h: ih };
     ctx.drawImage(img, image.x, image.y, iw, ih);
-    if (f.date) dateStamp(ctx, image, date);
+    if (f.date) dateStamp(ctx, image, date, f.dateColor);
     const size = Math.min(iw, ih) * 0.03;
     if (t > markHeight(size) * 1.4) {
       const white = f.borderColor === "white";
@@ -257,7 +267,7 @@ export function compose(
     ctx.strokeStyle = "rgba(0,0,0,0.12)";
     ctx.lineWidth = Math.max(1, A * 0.002);
     ctx.strokeRect(image.x, image.y, image.w, image.h);
-    if (f.date) dateStamp(ctx, image, date);
+    if (f.date) dateStamp(ctx, image, date, f.dateColor);
     const bottomTop = image.y + image.h;
     const band = card.h - bottomTop;
     const size = A * 0.032;
@@ -287,7 +297,7 @@ export function compose(
       cover(ctx, img, iw, ih, cell, { x: 0, y: k * sh, w: iw, h: sh });
     });
     const last = geo.cells[geo.cells.length - 1];
-    if (f.date) dateStamp(ctx, last, date);
+    if (f.date) dateStamp(ctx, last, date, f.dateColor);
     const ink = dark ? "#f2f1ee" : "#2b2a27";
     const foot = geo.foot;
     const size = Math.min(geo.w * 0.05, geo.cells[0].w * 0.06);
@@ -331,7 +341,7 @@ export function compose(
   ctx.fillText("24A ▸", side + W * 0.95, c.height - band * 0.84);
   const image = { x: side, y: band, w: W, h: H };
   cover(ctx, img, iw, ih, image);
-  if (f.date) dateStamp(ctx, image, date);
+  if (f.date) dateStamp(ctx, image, date, f.dateColor);
   markOnPhoto(ctx, image, date);
   return { canvas: c, image };
 }

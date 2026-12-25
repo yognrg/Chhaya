@@ -1,5 +1,13 @@
 # Changelog
 
+## Camera bodies, new film effects and shutter sounds
+
+- **16 camera bodies:** each sets the look, lens, grain or noise, fringing, chemistry, print frame, date stamp and shutter sound together. In the camera's Filter panel (Cameras) and in Presets → Cameras for uploaded photos.
+- **8 new tools (32 in all):** highlight rolloff, skin guard, bloom, CCD noise, uneven chemistry, lens corners, colour fringing, and a barrel or fisheye lens with strength.
+- **Date stamp colours:** orange, red, yellow, blue or white.
+- **Shutter sounds:** film SLR, instant, digicam and toy, made in the browser with no audio files. Switch them off in the Timer panel.
+- Preset intensity no longer blends choice settings (lens, leak style, blur mode) into in-between values.
+
 ## More ASCII: styles, recipes and effects
 
 - **Styles:** characters, plus pixel art, halftone, mosaic and bricks (square cells, drawn at full export size).

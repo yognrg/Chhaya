@@ -42,13 +42,18 @@
 - 101 presets in six categories, with a 0–100 intensity slider, ★ favourites and saving your own.
 - Import your own LUTs: `.cube` or HaldCLUT `.png`.
 
+**Cameras**
+- 16 camera bodies, each a full kit: look, lens, grain or CCD noise, fringing, chemistry, print frame, date stamp and shutter sound. For example Pocket CCD, Compact 35, Throwaway, Instant Square, Fisheye, Street Mono and Camcorder.
+- Pick one in the camera's Filter panel, or apply it to any photo from Presets → Cameras.
+- Shutter sounds made in the browser (film SLR, instant, digicam, toy), with an on/off switch in the Timer panel.
+
 **Edit**
-- 24 tools in six groups:
-  - Light: exposure, contrast, highlights, shadows, whites/blacks.
-  - Colour: temperature, tint, saturation, vibrance, skin tone, HSL (8 colours), split tone.
+- 32 tools in six groups:
+  - Light: exposure, contrast, highlights, shadows, whites/blacks, highlight rolloff.
+  - Colour: temperature, tint, saturation, vibrance, skin tone, skin guard, HSL (8 colours), split tone.
   - Detail: clarity, texture, sharpness, dehaze.
-  - Film: grain (amount, size, roughness), fade, dust, halation, light leaks.
-  - Effects: vignette, blur and tilt-shift.
+  - Film: grain (amount, size, roughness), fade, dust, halation, bloom, CCD noise, uneven chemistry, light leaks.
+  - Effects: vignette, lens corners, colour fringing, barrel and fisheye lens, blur and tilt-shift.
   - Crop: 8 ratios, rotate, flip, straighten.
 - Hold the photo to compare, plus undo and redo.
 
@@ -119,7 +124,9 @@ src/
     recipes.ts           recipe steps: CSS filters, blend modes, colour matrix
     presets.ts           categories, intensity blending, favourites
     lut-import.ts        .cube and HaldCLUT import
-    edit.ts              the edit model and the 24 tools
+    cameras.ts           camera bodies (look + effects + frame + sound)
+    sounds.ts            shutter sounds made with Web Audio
+    edit.ts              the edit model and the 32 tools
     ascii.ts             photo → characters
     frames.ts            prints and the watermark
     icons/               Lucide line icons (SVG), map.json and the generated set
