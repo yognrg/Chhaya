@@ -319,6 +319,19 @@ button:disabled {
   justify-content: flex-end;
   gap: 4px;
 }
+/* Flash: warm yellow when it will fire, with a small "A" for auto. */
+.ch-flash-btn.is-on {
+  color: #ffd84a;
+}
+.ch-flash-badge {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffd84a;
+}
 .ch-icon-btn.is-on {
   color: #fff;
 }

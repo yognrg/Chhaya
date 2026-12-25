@@ -1,5 +1,12 @@
 # Changelog
 
+## Phone flash on the back camera
+
+- A flash button (next to mirror) uses the phone's own light on the back camera. Tap to cycle: **Off → Auto → On → Light**.
+  - Auto fires only when the scene is dark; On fires for every shot (each photo of a strip too); Light stays on.
+  - The light comes on about 0.6 s before the shot so the camera can adjust, then goes off.
+- The button only appears where the browser can control the light (Chrome on Android, and iPhones whose Safari supports it). The choice is remembered.
+
 ## 20 more cameras (36 in all)
 
 - **Digital:** Webcam '06, Phone '10, Neon CCD, Tilt Mini.

@@ -138,3 +138,40 @@ function fileStamp(d: Date) {
   const p = (n: number) => String(n).padStart(2, "0");
   return `chhaya-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
+
+/* ---------- Flash (the phone's torch) ---------- */
+
+/** Whether this camera's light can be switched on from the page (back cameras on most Android phones, newer iPhones). */
+export function torchSupported(track: MediaStreamTrack | null | undefined): boolean {
+  try {
+    const caps = track?.getCapabilities?.() as { torch?: boolean } | undefined;
+    return !!caps?.torch;
+  } catch {
+    return false;
+  }
+}
+
+/** Switches the camera's light on or off. Resolves false if the phone refused. */
+export async function setTorch(track: MediaStreamTrack | null | undefined, on: boolean): Promise<boolean> {
+  if (!track || track.readyState !== "live") return false;
+  try {
+    await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Average brightness (0 … 1) of what the camera sees right now, for auto flash. */
+export function videoLuma(video: HTMLVideoElement): number {
+  if (video.readyState < 2) return 1;
+  const c = document.createElement("canvas");
+  c.width = 24;
+  c.height = 24;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(video, 0, 0, 24, 24);
+  const d = ctx.getImageData(0, 0, 24, 24).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  return sum / (d.length / 4) / 255;
+}

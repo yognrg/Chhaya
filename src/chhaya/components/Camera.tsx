@@ -10,7 +10,10 @@ import {
   type Photo,
   stackStrip,
   startCamera,
+  setTorch,
   stopCamera,
+  torchSupported,
+  videoLuma,
 } from "../camera";
 import { getGrid, GRIDS } from "../grids";
 import { DEFAULT_ASCII, DEFAULT_EDIT } from "../edit";
@@ -82,6 +85,11 @@ type Props = {
 
 type CamError = "blocked" | "missing" | "webgl" | null;
 
+type FlashMode = "off" | "auto" | "on" | "torch";
+const FLASH_MODES: FlashMode[] = ["off", "auto", "on", "torch"];
+const FLASH_LABEL: Record<FlashMode, string> = { off: "off", auto: "auto", on: "on", torch: "light on" };
+const FLASH_KEY = "chhaya.flash.v1";
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function thumb(p: Photo) {
@@ -120,6 +128,18 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
   const [countFrom, setCountFrom] = useState(3);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState(false);
+  // The phone's own light: off, auto (only when it's dark), on for each shot, or left on.
+  const [flashMode, setFlashMode] = useState<FlashMode>("off");
+  const [torchOk, setTorchOk] = useState(false);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(FLASH_KEY) as FlashMode | null;
+      if (v && FLASH_MODES.includes(v)) setFlashMode(v);
+    } catch {
+      // Private mode: start with the flash off.
+    }
+  }, []);
   const [stripThumbs, setStripThumbs] = useState<string[]>([]);
   const run = useRef(0);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -131,6 +151,8 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
     let stream: MediaStream | null = null;
     let cancelled = false;
     setReady(false);
+    setTorchOk(false);
+    trackRef.current = null;
     needReady.current = false;
     startCamera(facing)
       .then(async (s) => {
@@ -140,6 +162,11 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
         v.srcObject = s;
         await v.play().catch(() => {});
         if (!cancelled) needReady.current = true;
+        // Some phones only report the light once the stream is running, so look twice.
+        const track = s.getVideoTracks()[0] ?? null;
+        trackRef.current = track;
+        setTorchOk(torchSupported(track));
+        setTimeout(() => !cancelled && setTorchOk(torchSupported(track)), 800);
         const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
         setCanFlip(devices.filter((d) => d.kind === "videoinput").length > 1);
         setError(null);
@@ -222,17 +249,40 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
   const aspect = mode === "strip" ? layout.aspect : CAPTURE_ASPECT;
   const glowColor = glow === "custom" ? customGlow : GLOWS.find((g) => g.id === glow)?.color;
 
+  // "Light" mode keeps the torch on; every other mode keeps it off between shots.
+  useEffect(() => {
+    if (torchOk) void setTorch(trackRef.current, flashMode === "torch");
+  }, [flashMode, torchOk]);
+
+  const cycleFlash = () => {
+    const next = FLASH_MODES[(FLASH_MODES.indexOf(flashMode) + 1) % FLASH_MODES.length];
+    setFlashMode(next);
+    try {
+      localStorage.setItem(FLASH_KEY, next);
+    } catch {
+      // Private mode: the choice lasts for this visit only.
+    }
+  };
+
   const grab = useCallback(
     async (still: boolean) => {
       const video = videoRef.current!;
+      const track = trackRef.current;
+      // Fire the phone's light, then give the camera a moment to adjust its exposure to it.
+      const fire = torchOk && (flashMode === "on" || (flashMode === "auto" && videoLuma(video) < 0.3));
+      if (fire && (await setTorch(track, true))) await sleep(600);
       setFlash(true);
       // With a ring light on, the flash holds a little longer to light the face.
       setTimeout(() => setFlash(false), glowColor ? 220 : 80);
       navigator.vibrate?.(10);
       playShutter(getCamera(bodyRef.current)?.sound ?? "soft");
-      return still ? capturePhoto(video, mirror, aspect) : captureFrame(video, mirror, aspect);
+      try {
+        return await (still ? capturePhoto(video, mirror, aspect) : captureFrame(video, mirror, aspect));
+      } finally {
+        if (fire) void setTorch(track, false);
+      }
     },
-    [mirror, aspect, glowColor],
+    [mirror, aspect, glowColor, torchOk, flashMode],
   );
 
   /** Counts down from n; resolves false if cancelled meanwhile. */
@@ -348,6 +398,17 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
           <span className="ch-label">{cam ? cam.era : (current?.code ?? "no look")}</span>
         </div>
         <div className="ch-top-actions">
+        {torchOk && (
+          <button
+            className={`ch-icon-btn ch-flash-btn${flashMode !== "off" ? " is-on" : ""}`}
+            onClick={cycleFlash}
+            aria-label={`Flash: ${FLASH_LABEL[flashMode]}. Tap to change`}
+            title={`flash ${FLASH_LABEL[flashMode]}`}
+          >
+            <Icon name={flashMode === "off" ? "flashOff" : flashMode === "torch" ? "torch" : "flash"} />
+            {flashMode === "auto" && <span className="ch-flash-badge" aria-hidden="true">A</span>}
+          </button>
+        )}
         <button
           className={`ch-icon-btn${mirror ? " is-on" : ""}`}
           onClick={() => setMirror((m) => !m)}
