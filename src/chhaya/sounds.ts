@@ -86,46 +86,76 @@ function tone(a: AudioContext, out: AudioNode, at: number, dur: number, f0: numb
   o.stop(at + dur + 0.02);
 }
 
+/**
+ * Where every sound goes. Phone speakers are tiny: they play almost nothing
+ * below ~400 Hz and are loudest around 2-4 kHz. So cut the bass they can't
+ * play, lift the range they can, then compress and turn it up so the click
+ * is loud without distorting.
+ */
+function output(a: AudioContext): AudioNode {
+  const hp = a.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 300;
+  const presence = a.createBiquadFilter();
+  presence.type = "peaking";
+  presence.frequency.value = 3000;
+  presence.Q.value = 0.8;
+  presence.gain.value = 6;
+  const comp = a.createDynamicsCompressor();
+  comp.threshold.value = -24;
+  comp.knee.value = 6;
+  comp.ratio.value = 8;
+  comp.attack.value = 0.001;
+  comp.release.value = 0.1;
+  const makeup = a.createGain();
+  makeup.gain.value = 2.8;
+  // A soft clipper: rounds off the loudest peaks so nothing crackles.
+  const clip = a.createWaveShaper();
+  const curve = new Float32Array(1025);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / 512 - 1) * 1.5)) / Math.tanh(1.5) * 0.95;
+  clip.curve = curve;
+  hp.connect(presence).connect(comp).connect(makeup).connect(clip).connect(a.destination);
+  return hp;
+}
+
 export function playShutter(kind: ShutterSound = "soft") {
   if (!soundOn()) return;
   try {
     unlockAudio();
     const a = ctx;
     if (!a) return;
-    const out = a.createGain();
-    out.gain.value = 0.6;
-    out.connect(a.destination);
+    const out = output(a);
     const t = a.currentTime + 0.01;
     switch (kind) {
       case "mechanical":
-        // Mirror slap, then the shutter curtain and a body thunk.
-        burst(a, out, t, 0.035, 2400, 1.2, 0.9);
-        tone(a, out, t, 0.08, 180, 90, 0.5);
-        burst(a, out, t + 0.07, 0.03, 3200, 1.5, 0.7);
-        burst(a, out, t + 0.075, 0.09, 700, 0.8, 0.35, "lowpass");
+        // Mirror slap, then the shutter curtain and the body's knock.
+        burst(a, out, t, 0.05, 2600, 0.9, 1);
+        tone(a, out, t, 0.07, 520, 260, 0.6, "triangle");
+        burst(a, out, t + 0.075, 0.045, 3400, 1, 0.9);
+        burst(a, out, t + 0.08, 0.1, 1200, 0.7, 0.5);
         break;
       case "instant":
-        // A soft clunk, then the motor pushing the print out.
-        burst(a, out, t, 0.05, 900, 1, 0.8);
-        tone(a, out, t, 0.06, 140, 80, 0.4);
-        for (let i = 0; i < 9; i++) tone(a, out, t + 0.12 + i * 0.055, 0.05, 210, 190, 0.12, "sawtooth");
-        burst(a, out, t + 0.12, 0.5, 400, 0.7, 0.08, "lowpass");
+        // A clunk, then the motor pushing the print out.
+        burst(a, out, t, 0.06, 1400, 0.8, 1);
+        tone(a, out, t, 0.06, 420, 240, 0.5, "triangle");
+        for (let i = 0; i < 9; i++) tone(a, out, t + 0.12 + i * 0.055, 0.05, 420, 380, 0.22, "sawtooth");
+        burst(a, out, t + 0.12, 0.5, 900, 0.6, 0.18);
         break;
       case "digital":
         // A fake shutter click with a little confirmation beep.
-        burst(a, out, t, 0.025, 4200, 2, 0.6);
-        burst(a, out, t + 0.05, 0.03, 3000, 2, 0.5);
-        tone(a, out, t + 0.12, 0.07, 2600, 2600, 0.12, "square");
+        burst(a, out, t, 0.04, 3800, 1.2, 1);
+        burst(a, out, t + 0.06, 0.045, 2800, 1.2, 0.85);
+        tone(a, out, t + 0.14, 0.08, 2600, 2600, 0.22, "square");
         break;
       case "toy":
         // A plastic snap and a thumb-wheel wind.
-        burst(a, out, t, 0.03, 1800, 3, 0.9);
-        tone(a, out, t, 0.04, 600, 300, 0.25, "triangle");
-        for (let i = 0; i < 5; i++) burst(a, out, t + 0.18 + i * 0.045, 0.015, 2600, 4, 0.35);
+        burst(a, out, t, 0.045, 2200, 1.5, 1);
+        tone(a, out, t, 0.05, 900, 450, 0.4, "triangle");
+        for (let i = 0; i < 5; i++) burst(a, out, t + 0.18 + i * 0.045, 0.022, 2800, 2, 0.6);
         break;
       default:
-        burst(a, out, t, 0.03, 2000, 0.8, 0.35);
-        burst(a, out, t + 0.04, 0.03, 1500, 0.8, 0.25);
+        burst(a, out, t, 0.045, 2400, 0.8, 0.8);
+        burst(a, out, t + 0.05, 0.045, 1800, 0.8, 0.6);
     }
   } catch {
     // Audio is a nicety; never let it break a capture.
