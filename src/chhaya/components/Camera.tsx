@@ -44,7 +44,7 @@ export const GLOWS: { id: string; label: string; color: string }[] = [
   { id: "orange", label: "Orange", color: "#F2A93B" },
 ];
 
-type Panel = "grid" | "filter" | "light" | "timer" | null;
+type Panel = "grid" | "filter" | "cameras" | "light" | "timer" | null;
 
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /** The night background blended towards the light colour by `level` (0 … 1). */
@@ -112,7 +112,7 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
   const [glow, setGlow] = useState<string | null>(null);
   const [glowLevel, setGlowLevel] = useState(70);
   const [customGlow, setCustomGlow] = useState("#FFB38A");
-  const [lookFamily, setLookFamily] = useState("Cameras");
+  const [lookFamily, setLookFamily] = useState("All");
   const [sound, setSound] = useState(true);
   useEffect(() => setSound(soundOn()), []);
   const [count, setCount] = useState<number | null>(null);
@@ -327,7 +327,7 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
   const current = getLook(look);
   const cam = getCamera(body);
   const glowBg = glowColor ? glowBackground(glowColor, glowLevel / 100) : null;
-  const families = ["Cameras", "All", ...Array.from(new Set(LOOKS.map((l) => l.family)))];
+  const families = ["All", ...Array.from(new Set(LOOKS.map((l) => l.family)))];
   const shownLooks = [NO_LOOK, ...LOOKS.filter((l) => lookFamily === "All" || l.family === lookFamily).map((l) => l.id)];
   const togglePanel = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
 
@@ -409,7 +409,7 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
         <div className="ch-cam-panel" role="dialog" aria-label={panel}>
           <div className="ch-cam-panel-head">
             <span className="ch-cam-panel-title">
-              {panel === "grid" ? "Grid" : panel === "filter" ? "Filter" : panel === "light" ? "Light" : "Timer"}
+              {panel === "grid" ? "Grid" : panel === "filter" ? "Filter" : panel === "cameras" ? "Cameras" : panel === "light" ? "Light" : "Timer"}
             </span>
             <button className="ch-icon-btn ch-icon-sm" onClick={() => setPanel(null)} aria-label="Close">
               <Icon name="close" size={18} />
@@ -457,29 +457,6 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
                   </button>
                 ))}
               </div>
-              {lookFamily === "Cameras" ? (
-                <div className="ch-cam-looks" role="listbox" aria-label="Cameras">
-                  <button role="option" aria-selected={!cam} className={`ch-cam-look${!cam ? " is-on" : ""}`} onClick={() => onBodyChange(null)}>
-                    <span className="ch-cam-look-sw" style={{ background: "#3a3936" }} />
-                    <span className="ch-cam-look-code">—</span>
-                    <span className="ch-cam-look-name">No camera</span>
-                  </button>
-                  {CAMERAS.map((c) => (
-                    <button
-                      key={c.id}
-                      role="option"
-                      aria-selected={body === c.id}
-                      title={`${c.name}: ${c.blurb}`}
-                      className={`ch-cam-look${body === c.id ? " is-on" : ""}`}
-                      onClick={() => onBodyChange(c.id)}
-                    >
-                      <span className="ch-cam-look-sw" style={{ background: `linear-gradient(135deg, ${c.swatch[0]} 0 50%, ${c.swatch[1]} 50%)` }} />
-                      <span className="ch-cam-look-code">{c.code}</span>
-                      <span className="ch-cam-look-name">{c.name}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
               <div className="ch-cam-looks" role="listbox" aria-label="Looks">
                 {shownLooks.map((id) => {
                   const l = getLook(id);
@@ -501,10 +478,33 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
                   );
                 })}
               </div>
-              )}
-              {lookFamily === "Cameras" && (
-                <p className="ch-cam-hint">{cam ? `${cam.blurb}.` : "a camera sets the look, lens, grain, frame, date stamp and shutter sound together."}</p>
-              )}
+            </>
+          )}
+
+          {panel === "cameras" && (
+            <>
+                <div className="ch-cam-looks" role="listbox" aria-label="Cameras">
+                  <button role="option" aria-selected={!cam} className={`ch-cam-look${!cam ? " is-on" : ""}`} onClick={() => onBodyChange(null)}>
+                    <span className="ch-cam-look-sw" style={{ background: "#3a3936" }} />
+                    <span className="ch-cam-look-code">—</span>
+                    <span className="ch-cam-look-name">No camera</span>
+                  </button>
+                  {CAMERAS.map((c) => (
+                    <button
+                      key={c.id}
+                      role="option"
+                      aria-selected={body === c.id}
+                      title={`${c.name}: ${c.blurb}`}
+                      className={`ch-cam-look${body === c.id ? " is-on" : ""}`}
+                      onClick={() => onBodyChange(c.id)}
+                    >
+                      <span className="ch-cam-look-sw" style={{ background: `linear-gradient(135deg, ${c.swatch[0]} 0 50%, ${c.swatch[1]} 50%)` }} />
+                      <span className="ch-cam-look-code">{c.code}</span>
+                      <span className="ch-cam-look-name">{c.name}</span>
+                    </button>
+                  ))}
+                </div>
+              <p className="ch-cam-hint">{cam ? `${cam.blurb}.` : "a camera sets the look, lens, grain, frame, date stamp and shutter sound together."}</p>
             </>
           )}
 
@@ -606,9 +606,9 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
           <Icon name="grid" />
           <span>{mode === "strip" ? `${layout.shots} photos` : "Grid"}</span>
         </button>
-        <button className={`ch-cam-tool${panel === "filter" ? " is-open" : ""}${look !== NO_LOOK || cam ? " is-on" : ""}`} onClick={() => togglePanel("filter")} aria-expanded={panel === "filter"}>
+        <button className={`ch-cam-tool${panel === "filter" ? " is-open" : ""}${look !== NO_LOOK && !cam ? " is-on" : ""}`} onClick={() => togglePanel("filter")} aria-expanded={panel === "filter"}>
           <Icon name="filter" />
-          <span>{cam?.code ?? current?.code ?? "Filter"}</span>
+          <span>{!cam && current ? current.code : "Filter"}</span>
         </button>
         <button className={`ch-cam-tool${panel === "light" ? " is-open" : ""}${glow ? " is-on" : ""}`} onClick={() => togglePanel("light")} aria-expanded={panel === "light"}>
           <Icon name="lamp" />
@@ -617,6 +617,10 @@ export function Camera({ look, body, onBodyChange, mode, onModeChange, onLookCha
         <button className={`ch-cam-tool${panel === "timer" ? " is-open" : ""}${timer ? " is-on" : ""}`} onClick={() => togglePanel("timer")} aria-expanded={panel === "timer"}>
           <Icon name="timer" />
           <span>{timer ? `${timer}s` : "Timer"}</span>
+        </button>
+        <button className={`ch-cam-tool${panel === "cameras" ? " is-open" : ""}${cam ? " is-on" : ""}`} onClick={() => togglePanel("cameras")} aria-expanded={panel === "cameras"}>
+          <Icon name="camera" />
+          <span>{cam?.code ?? "Camera"}</span>
         </button>
       </div>
 

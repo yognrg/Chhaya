@@ -23,7 +23,7 @@ export function Chhaya() {
   const [body, setBody] = useState<string | null>(null);
   const [mode, setMode] = useState<CameraMode>("photo");
   const [grid, setGrid] = useState(DEFAULT_GRID);
-  const [start, setStart] = useState<{ edit: Edit; tab: Tab }>({ edit: DEFAULT_EDIT, tab: "looks" });
+  const [start, setStart] = useState<{ edit: Edit; tab: Tab; preset?: string | null }>({ edit: DEFAULT_EDIT, tab: "looks" });
   const [error, setError] = useState<string | null>(null);
 
   // LUTs imported on an earlier visit become looks again.
@@ -40,7 +40,8 @@ export function Chhaya() {
         ascii: { enabled: shotMode === "ascii" },
         frame: p.strip > 1 ? { kind: "grid", grid: gridId } : cam ? {} : { kind: "none" },
       }),
-      tab: shotMode === "ascii" ? "ascii" : p.strip > 1 ? "print" : "looks",
+      tab: shotMode === "ascii" ? "ascii" : p.strip > 1 ? "print" : cam ? "cameras" : "looks",
+      preset: cam ? `camera-${cam.id}` : null,
     });
     setPhoto((old) => {
       old?.bitmap.close();
@@ -103,7 +104,7 @@ export function Chhaya() {
         />
       )}
       {screen === "develop" && photo && (
-        <Develop key={shot} photo={photo} initialEdit={start.edit} initialTab={start.tab} onBack={() => setScreen(from)} />
+        <Develop key={shot} photo={photo} initialEdit={start.edit} initialTab={start.tab} initialPreset={start.preset} onBack={() => setScreen(from)} />
       )}
       {error && (
         <p className="ch-toast" role="alert" onClick={() => setError(null)}>
